@@ -900,21 +900,19 @@ st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 def load_model():
     if not ROBOFLOW_API_KEY or ROBOFLOW_API_KEY == "YOUR_API_KEY_HERE":
         return None
-    from inference_sdk import InferenceHTTPClient
-    client = InferenceHTTPClient(
-        api_url="https://classify.roboflow.com",
-        api_key=ROBOFLOW_API_KEY,
-    )
-    return client
+    return ROBOFLOW_API_KEY
 
 
 # -- Inference -----------------------------------------------------------------
-def predict(model, pil_image: Image.Image):
-    import io, base64
+def predict(api_key, pil_image: Image.Image):
+    import io, base64, requests
     buf = io.BytesIO()
     pil_image.convert("RGB").save(buf, format="JPEG")
     b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-    result = model.infer(b64, model_id=ROBOFLOW_MODEL_ID)
+    url = f"https://classify.roboflow.com/{ROBOFLOW_MODEL_ID}?api_key={api_key}"
+    resp = requests.post(url, data=b64, headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=30)
+    resp.raise_for_status()
+    result = resp.json()
     preds  = {p["class"].lower(): p["confidence"] for p in result["predictions"]}
     probs  = [preds.get(cat, 0.0) for cat in CATEGORIES]
     max_val = max(probs)
